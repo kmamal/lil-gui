@@ -1,8 +1,8 @@
 import { theme } from './theme.js';
 
-function font( bold = false, mono = false ) {
+function font( bold = false, mono = false, italic = false ) {
 
-	return `${ bold ? 'bold ' : '' }${ theme.fontSize }px ${ mono ? theme.fontFamilyMono : theme.fontFamily }`;
+	return `${ italic ? 'italic ' : '' }${ bold ? 'bold ' : '' }${ theme.fontSize }px ${ mono ? theme.fontFamilyMono : theme.fontFamily }`;
 
 }
 

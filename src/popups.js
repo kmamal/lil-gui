@@ -68,7 +68,7 @@ class OptionPopup {
 
 			}
 
-			drawText( ctx, this.owner._names[ i ], rect.x + 6, y + ITEM_HEIGHT / 2 + 0.5, theme.textColor );
+			drawText( ctx, String( this.owner._names[ i ] ), rect.x + 6, y + ITEM_HEIGHT / 2 + 0.5, theme.textColor );
 
 		}
 

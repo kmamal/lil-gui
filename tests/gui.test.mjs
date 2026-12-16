@@ -266,6 +266,91 @@ describe( 'lil-gui model', () => {
 
 	} );
 
+	it( 'updates option controllers in place', () => {
+
+		const o = { m: 2 };
+		const c = gui.add( o, 'm', [ 1, 2 ] );
+		assert.deepEqual( c._names, [ 1, 2 ] );
+		assert.equal( c._displayText(), '2' );
+		const other = gui.add( o, 'm' );
+		assert.equal( c.options( { two: 2, three: 3 } ), c );
+		assert.deepEqual( gui.controllers, [ c, other ] );
+		assert.equal( c._displayText(), 'two' );
+
+	} );
+
+	it( 'snaps number values relative to min or max', () => {
+
+		const o = { a: 0, b: 0, c: 0 };
+		const a = gui.add( o, 'a', 1, 10, 2 );
+		const b = gui.add( o, 'b' ).max( 10 ).step( 3 );
+		const c = gui.add( o, 'c' ).step( 3 );
+		a._snapClampSetValue( 4.2 );
+		assert.equal( o.a, 5 );
+		b._snapClampSetValue( 5 );
+		assert.equal( o.b, 4 );
+		c._snapClampSetValue( 5 );
+		assert.equal( o.c, 6 );
+
+	} );
+
+	it( 'saves colors as hex strings and resets them from the initial value', () => {
+
+		const o = { s: '#ff0000', i: 0x00ff00, a: [ 0, 0, 1 ], r: { r: 1, g: 1, b: 0 } };
+		const s = gui.addColor( o, 's' );
+		const i = gui.addColor( o, 'i' );
+		const a = gui.addColor( o, 'a' );
+		const r = gui.addColor( o, 'r' );
+		assert.deepEqual( gui.save().controllers, { s: '#ff0000', i: '#00ff00', a: '#0000ff', r: '#ffff00' } );
+		const saved = gui.save();
+		a.load( '#ffffff' );
+		r.load( '#000000' );
+		i.load( '#000000' );
+		assert.deepEqual( o.a, [ 1, 1, 1 ] );
+		gui.reset();
+		assert.deepEqual( o.a, [ 0, 0, 1 ] );
+		assert.deepEqual( o.r, { r: 1, g: 1, b: 0 } );
+		assert.equal( o.i, 0x00ff00 );
+		a.load( '#ffffff' );
+		gui.load( saved );
+		assert.deepEqual( o.a, [ 0, 0, 1 ] );
+		assert.equal( s.save(), '#ff0000' );
+
+	} );
+
+	it( 'accepts typed arrays and 0x strings as colors', () => {
+
+		const o = { t: new Float32Array( [ 1, 0, 0 ] ) };
+		const t = gui.addColor( o, 't' );
+		assert.equal( t.save(), '#ff0000' );
+		t.load( '0x00ff00' );
+		assert.deepEqual( Array.from( o.t ), [ 0, 1, 0 ] );
+
+	} );
+
+	it( 'hides controllers through their dom element style', () => {
+
+		const c = gui.add( { a: 1 }, 'a' );
+		c.domElement.style.display = 'none';
+		assert.equal( c._hidden, true );
+		c.domElement.style.display = '';
+		assert.equal( c._hidden, false );
+		c.domElement.style.visibility = 'hidden';
+		c.domElement.style.display = 'none';
+		c.domElement.style.display = '';
+		assert.equal( c._hidden, true );
+
+	} );
+
+	it( 'reserves room for the empty folder placeholder', () => {
+
+		const folder = gui.addFolder( 'F' );
+		assert.equal( folder._height(), 25 + 4 + 20 + 4 );
+		folder.add( { a: 1 }, 'a' ).hide();
+		assert.equal( folder._height(), 25 );
+
+	} );
+
 	it( 'supports every color format', () => {
 
 		const o = { s: '#ff0000', i: 0x00ff00, a: [ 0, 0, 1 ], r: { r: 1, g: 1, b: 0 }, big: { r: 255, g: 0, b: 0 } };
@@ -289,8 +374,10 @@ describe( 'lil-gui model', () => {
 		assert.deepEqual( o.a, [ 1, 1, 1 ] );
 		assert.deepEqual( o.r, { r: 0, g: 1, b: 0 } );
 		assert.deepEqual( o.big, { r: 0, g: 0, b: 255 } );
-		s.setValue( '#abc' );
+		s.load( '#abc' );
 		assert.equal( o.s, '#aabbcc' );
+		a.setValue( '#ff0000' );
+		assert.equal( o.a, '#ff0000' );
 
 	} );
 
@@ -336,7 +423,7 @@ describe( 'lil-gui model', () => {
 	it( 'computes heights like the lil-gui layout', () => {
 
 		const o = { a: 1, b: true };
-		assert.equal( gui._height(), 25 );
+		assert.equal( gui._height(), 25 + 4 + 20 + 4 );
 		gui.add( o, 'a' );
 		gui.add( o, 'b' );
 		assert.equal( gui._height(), 25 + 4 + 20 + 4 + 20 + 4 );
@@ -396,11 +483,13 @@ describe( 'lil-gui model', () => {
 
 	} );
 
-	it( 'exposes a DOM stub for addons that poke at domElement', () => {
+	it( 'fails loudly on unsupported DOM access', () => {
 
-		gui.domElement.style.right = '0px';
-		gui.domElement.addEventListener( 'x', () => {} );
-		assert.equal( gui.domElement.style.right, '0px' );
+		assert.throws( () => new GUI( { autoPlace: false, container: {} } ), /container option is not supported/ );
+		assert.throws( () => { gui.domElement.style.right = '0px'; }, /style\.right is not supported/ );
+		assert.throws( () => gui.domElement.addEventListener( 'x', () => {} ), TypeError );
+		assert.throws( () => gui.$children.appendChild( {} ), TypeError );
+		assert.throws( () => gui.add( { a: 1 }, 'a' ).$input.focus(), TypeError );
 
 	} );
 
@@ -457,10 +546,11 @@ describe( 'lil-gui window', () => {
 		assert.equal( backend.windows.length, 1 );
 		assert.equal( window.title, 'Panel' );
 		assert.equal( window.width, 300 );
-		assert.equal( window.height, 25 );
+		assert.equal( window.height, 53 );
+		gui.add( o, 'n' );
 		gui.add( o, 'n' );
 		flush( gui );
-		assert.deepEqual( window.sizes.at( - 1 ), [ 300, 53 ] );
+		assert.deepEqual( window.sizes.at( - 1 ), [ 300, 77 ] );
 
 	} );
 
@@ -707,8 +797,10 @@ describe( 'lil-gui window', () => {
 		window.emit( 'mouseMove', { x, y, dx: 0, dy: 0 } );
 		window.emit( 'mouseButtonDown', { x, y, button: 1 } );
 		window.emit( 'mouseMove', { x, y: y - 5, dx: 0, dy: - 5 } );
-		window.emit( 'mouseButtonUp', { x, y: y - 5, button: 1 } );
-		assert.ok( o.n > 5 );
+		assert.equal( o.n, 5 );
+		window.emit( 'mouseMove', { x, y: y - 10, dx: 0, dy: - 5 } );
+		window.emit( 'mouseButtonUp', { x, y: y - 10, button: 1 } );
+		assert.equal( o.n, 10 );
 		assert.equal( gui._panel.editing, null );
 		click( gui, window, x, y );
 		assert.notEqual( gui._panel.editing, null );
@@ -860,18 +952,57 @@ describe( 'lil-gui window', () => {
 
 	} );
 
-	it( 'does not scroll a slider that has no focus', () => {
+	it( 'changes sliders with the wheel only when the window does not scroll', () => {
 
 		setup( {}, 1, 1000 );
 		const c = gui.add( o, 'n', 0, 10, 1 );
+		for ( let i = 0; i < 6; i ++ ) gui.add( { v: i }, 'v' );
 		flush( gui );
-		window.emit( 'mouseMove', { x: c._rects().slider.x + 5, y: c._y + 10, dx: 0, dy: 0 } );
-		window.emit( 'mouseWheel', { x: c._rects().slider.x + 5, y: c._y + 10, dx: 0, dy: 1, flipped: false } );
+		const [ x, y ] = center( c._rects().slider );
+		window.emit( 'mouseMove', { x, y, dx: 0, dy: 0 } );
+		window.emit( 'mouseWheel', { x, y, dx: 0, dy: 1, flipped: false } );
+		assert.equal( o.n, 6 );
+		window.height = 100;
+		flush( gui );
+		window.emit( 'mouseWheel', { x, y, dx: 0, dy: - 1, flipped: false } );
+		assert.equal( o.n, 6 );
+		assert.ok( gui._panel.scroll > 0 );
+
+	} );
+
+	it( 'changes number fields with the wheel only when focused', () => {
+
+		setup();
+		const c = gui.add( o, 'n', undefined, undefined, 1 );
+		flush( gui );
+		const [ x, y ] = center( c._rects().input );
+		window.emit( 'mouseWheel', { x, y, dx: 0, dy: 1, flipped: false } );
 		assert.equal( o.n, 5 );
-		click( gui, window, ...center( c._rects().slider ) );
-		const focused = o.n;
-		window.emit( 'mouseWheel', { x: c._rects().slider.x + 5, y: c._y + 10, dx: 0, dy: 1, flipped: false } );
-		assert.equal( o.n, focused + 1 );
+		click( gui, window, x, y );
+		window.emit( 'mouseWheel', { x, y, dx: 0, dy: 1, flipped: false } );
+		assert.equal( o.n, 6 );
+		assert.equal( gui._panel.editing.field.text, '6' );
+
+	} );
+
+	it( 'ignores modifiers and debounces finish changes on the wheel', ( t ) => {
+
+		t.mock.timers.enable( { apis: [ 'setTimeout' ] } );
+		setup();
+		let finished = 0;
+		const c = gui.add( o, 'n', 0, 100, 1 ).onFinishChange( () => finished ++ );
+		flush( gui );
+		const [ x, y ] = center( c._rects().slider );
+		window.emit( 'mouseMove', { x, y, dx: 0, dy: 0 } );
+		key( window, 'shift' );
+		window.emit( 'mouseWheel', { x, y, dx: 0, dy: 1, flipped: false } );
+		t.mock.timers.tick( 300 );
+		window.emit( 'mouseWheel', { x, y, dx: 0, dy: 1, flipped: false } );
+		assert.equal( o.n, 7 );
+		t.mock.timers.tick( 300 );
+		assert.equal( finished, 0 );
+		t.mock.timers.tick( 100 );
+		assert.equal( finished, 1 );
 
 	} );
 

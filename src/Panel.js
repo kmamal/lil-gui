@@ -1,3 +1,4 @@
+import timers from 'node:timers';
 import { theme } from './theme.js';
 import { font, roundRect, fillRoundRect, drawText, clamp } from './draw.js';
 import { TextField } from './TextField.js';
@@ -109,7 +110,7 @@ class Panel {
 
 		} );
 
-		this._poll = setInterval( () => this._pollListeners(), 33 );
+		this._poll = timers.setInterval( () => this._pollListeners(), 33 );
 		this._poll.unref();
 
 		this.backend.floatWindow( title, () => {
@@ -157,7 +158,7 @@ class Panel {
 
 		this.destroyed = true;
 		clearTimeout( this._timer );
-		clearInterval( this._poll );
+		timers.clearInterval( this._poll );
 		this._timer = null;
 		this._poll = null;
 

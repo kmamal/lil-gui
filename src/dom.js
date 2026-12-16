@@ -1,17 +1,17 @@
-function createElementStub( onVisibility = null ) {
+function createElementStub( onVisibility ) {
 
-	const style = new Proxy( {}, {
+	const style = new Proxy( { visibility: '', display: '' }, {
 
 		set( target, property, value ) {
 
-			target[ property ] = value;
+			if ( Object.hasOwn( target, property ) === false ) {
 
-			if ( onVisibility !== null ) {
-
-				if ( property === 'visibility' ) onVisibility( value !== 'hidden' );
-				if ( property === 'display' ) onVisibility( value !== 'none' );
+				throw new Error( `lil-gui: style.${ String( property ) } is not supported` );
 
 			}
+
+			target[ property ] = value;
+			onVisibility( target.visibility !== 'hidden' && target.display !== 'none' );
 
 			return true;
 
@@ -19,18 +19,7 @@ function createElementStub( onVisibility = null ) {
 
 	} );
 
-	const noop = () => {};
-
-	return {
-		style,
-		classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
-		addEventListener: noop,
-		removeEventListener: noop,
-		appendChild: noop,
-		removeChild: noop,
-		setAttribute: noop,
-		getBoundingClientRect: () => ( { x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 } )
-	};
+	return { style };
 
 }
 

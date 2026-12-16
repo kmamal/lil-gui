@@ -11,6 +11,8 @@ class GUI {
 
 	constructor( { parent, autoPlace = parent === undefined, container, width, title = 'Controls', closeFolders = false, injectStyles = true, touchStyles = true, x, y } = {} ) {
 
+		if ( container !== undefined ) throw new Error( 'lil-gui: the container option is not supported' );
+
 		this.parent = parent;
 		this.root = parent ? parent.root : this;
 		this.children = [];
@@ -31,7 +33,6 @@ class GUI {
 		this._childrenEnd = 0;
 
 		this.domElement = createElementStub( ( visible ) => this.show( visible ) );
-		this.$children = createElementStub();
 
 		if ( parent ) {
 
@@ -427,6 +428,8 @@ class GUI {
 
 	_childrenHeight() {
 
+		if ( this.children.length === 0 ) return 2 * theme.spacing + theme.widgetHeight;
+
 		let height = 0;
 		let lastWasController = false;
 
@@ -497,6 +500,7 @@ class GUI {
 		}
 
 		if ( lastWasController ) cy += theme.spacing;
+		if ( this.children.length === 0 ) cy += 2 * theme.spacing + theme.widgetHeight;
 
 		this._childrenEnd = cy;
 
@@ -554,6 +558,18 @@ class GUI {
 
 			ctx.fillStyle = theme.widgetColor;
 			ctx.fillRect( this._x + theme.folderIndent, top, theme.folderBorder, this._childrenEnd - top );
+
+		}
+
+		if ( this.children.length === 0 ) {
+
+			const isRoot = this.parent === undefined;
+			const x = isRoot ? this._x : this._x + theme.folderIndent + theme.folderBorder;
+
+			ctx.font = font( false, false, true );
+			ctx.globalAlpha = 0.5;
+			drawText( ctx, 'Empty', x + theme.padding, this._y + theme.titleHeight + theme.spacing + theme.widgetHeight / 2 + 0.5, theme.textColor );
+			ctx.globalAlpha = 1;
 
 		}
 

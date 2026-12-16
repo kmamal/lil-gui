@@ -16,7 +16,6 @@ class Controller {
 		this._disabled = false;
 		this._hidden = false;
 		this._name = property;
-		this._tooltip = '';
 		this._listening = false;
 		this._listenPrevValue = undefined;
 		this._changed = false;
@@ -28,7 +27,7 @@ class Controller {
 		this._w = 0;
 		this._nameW = 0;
 
-		this.domElement = createElementStub();
+		this.domElement = createElementStub( ( visible ) => this.show( visible ) );
 		this.initialValue = this.getValue();
 
 		parent.children.push( this );
@@ -41,13 +40,6 @@ class Controller {
 
 		this._name = name;
 		this._invalidate();
-		return this;
-
-	}
-
-	title( title ) {
-
-		this._tooltip = title;
 		return this;
 
 	}
@@ -178,7 +170,7 @@ class Controller {
 
 		if ( listen ) {
 
-			this._listenPrevValue = this._listenKey();
+			this._listenPrevValue = this.save();
 			this.parent.root._listeners.add( this );
 
 		} else {
@@ -191,15 +183,9 @@ class Controller {
 
 	}
 
-	_listenKey() {
-
-		return this.save();
-
-	}
-
 	_poll() {
 
-		const current = this._listenKey();
+		const current = this.save();
 
 		if ( current !== this._listenPrevValue ) this.updateDisplay();
 
@@ -518,17 +504,18 @@ class OptionController extends Controller {
 
 		super( parent, object, property, 'option' );
 
-		if ( Array.isArray( options ) ) {
+		this.options( options );
 
-			this._names = options.map( String );
-			this._values = options;
+	}
 
-		} else {
+	options( options ) {
 
-			this._names = Object.keys( options );
-			this._values = Object.values( options );
+		this._values = Array.isArray( options ) ? options : Object.values( options );
+		this._names = Array.isArray( options ) ? options : Object.keys( options );
 
-		}
+		this.updateDisplay();
+
+		return this;
 
 	}
 
@@ -537,7 +524,7 @@ class OptionController extends Controller {
 		const value = this.getValue();
 		const index = this._values.indexOf( value );
 
-		return index === - 1 ? String( value ) : this._names[ index ];
+		return String( index === - 1 ? value : this._names[ index ] );
 
 	}
 
@@ -669,7 +656,12 @@ class NumberController extends Controller {
 
 	_snap( value ) {
 
-		const rounded = Math.round( value / this._step ) * this._step;
+		let offset = 0;
+
+		if ( this._hasMin ) offset = this._min;
+		else if ( this._hasMax ) offset = this._max;
+
+		const rounded = Math.round( ( value - offset ) / this._step ) * this._step + offset;
 
 		return parseFloat( rounded.toPrecision( 15 ) );
 
@@ -774,7 +766,7 @@ class NumberController extends Controller {
 		} else if ( part === 'input' ) {
 
 			view.focus = this;
-			this._drag = { startX: x, startY: y, lastY: y, moved: false };
+			this._drag = { startY: y, lastY: y, moved: false, initValue: this.getValue(), delta: 0 };
 
 		}
 
@@ -790,14 +782,21 @@ class NumberController extends Controller {
 
 			const drag = this._drag;
 
-			if ( drag.moved === false && Math.abs( y - drag.startY ) < 3 ) return;
+			if ( drag.moved === false && Math.abs( y - drag.startY ) <= 5 ) {
+
+				drag.lastY = y;
+				return;
+
+			}
 
 			drag.moved = true;
-
-			const delta = ( drag.lastY - y ) * this._step * this._arrowKeyMultiplier( view.modifiers );
-
+			drag.delta += ( drag.lastY - y ) * this._step * this._arrowKeyMultiplier( view.modifiers );
 			drag.lastY = y;
-			this._snapClampSetValue( this.getValue() + delta );
+
+			if ( drag.initValue + drag.delta > this._max ) drag.delta = this._max - drag.initValue;
+			else if ( drag.initValue + drag.delta < this._min ) drag.delta = this._min - drag.initValue;
+
+			this._snapClampSetValue( drag.initValue + drag.delta );
 
 		}
 
@@ -864,10 +863,30 @@ class NumberController extends Controller {
 
 	_wheel( view, part, direction ) {
 
-		if ( view.focus !== this || part === 'name' ) return false;
+		if ( part === 'slider' ) {
 
-		this._snapClampSetValue( this.getValue() + direction * this._step * this._arrowKeyMultiplier( view.modifiers ) );
-		this._callOnFinishChange();
+			if ( view.maxScroll > 0 ) return false;
+
+		} else if ( part !== 'input' || view.focus !== this ) {
+
+			return false;
+
+		}
+
+		this._snapClampSetValue( this.getValue() + direction * this._step * ( this._stepExplicit ? 1 : 10 ) );
+
+		const editing = view.editing;
+
+		if ( editing !== null && editing.controller === this ) {
+
+			editing.field.text = this._displayText();
+			editing.field.setCaret( editing.field.text.length );
+			return true;
+
+		}
+
+		clearTimeout( this._wheelTimeout );
+		this._wheelTimeout = setTimeout( () => this._callOnFinishChange(), 400 );
 
 		return true;
 
@@ -889,6 +908,24 @@ class ColorController extends Controller {
 			console.error( 'lil-gui: addColor failed. Unsupported color value for property', property, this.initialValue );
 
 		}
+
+		this._initialValueHexString = this.save();
+
+	}
+
+	reset() {
+
+		this._setRGB( parseColorString( this._initialValueHexString ) );
+		this._callOnFinishChange();
+		return this;
+
+	}
+
+	load( value ) {
+
+		this._setRGB( parseColorString( value ) );
+		this._callOnFinishChange();
+		return this;
 
 	}
 
@@ -936,30 +973,7 @@ class ColorController extends Controller {
 
 	}
 
-	setValue( value ) {
-
-		const format = getColorFormat( value );
-
-		if ( format === null ) return this;
-
-		this._setRGB( toRGB( value, format, format === this._format ? this._rgbScale : 1 ) );
-
-		return this;
-
-	}
-
 	save() {
-
-		const value = this.getValue();
-
-		if ( this._format === 'array' ) return value.slice( 0, 3 );
-		if ( this._format === 'object' ) return { r: value.r, g: value.g, b: value.b };
-
-		return value;
-
-	}
-
-	_listenKey() {
 
 		return rgbToHex( this._getRGB() );
 

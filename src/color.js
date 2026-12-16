@@ -4,7 +4,7 @@ function getColorFormat( value ) {
 
 	if ( typeof value === 'string' ) return 'string';
 	if ( typeof value === 'number' ) return 'int';
-	if ( Array.isArray( value ) ) return 'array';
+	if ( Array.isArray( value ) || ArrayBuffer.isView( value ) ) return 'array';
 	if ( value !== null && typeof value === 'object' && 'r' in value && 'g' in value && 'b' in value ) return 'object';
 
 	return null;
@@ -23,7 +23,7 @@ function parseColorString( string ) {
 
 	}
 
-	match = /^#?([0-9a-f]{6})$/.exec( text );
+	match = /^(?:#|0x)?([0-9a-f]{6})$/.exec( text );
 	if ( match ) {
 
 		const int = parseInt( match[ 1 ], 16 );
