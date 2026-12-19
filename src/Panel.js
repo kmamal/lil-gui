@@ -51,23 +51,20 @@ class Panel {
 	}
 
 	_maxHeight () {
-		return Math.floor(this.backend.getDisplayBounds().height * theme.maxWindowHeightRatio)
+		return Math.floor(this.options.container.display.geometry.height * theme.maxWindowHeightRatio)
 	}
 
 	_create () {
-		const { title, width, x, y, hidden, onClose } = this.options
-		const bounds = this.backend.getDisplayBounds()
+		const { container, title, width, x, y, hidden, onClose } = this.options
 		const height = clamp(Math.ceil(this.gui._height()), theme.minWindowHeight, this._maxHeight())
-		const fallback = this.backend.getDefaultPosition ? this.backend.getDefaultPosition(width) : { x: bounds.x + bounds.width - width - 10, y: bounds.y + 40 }
-		const posX = x ?? fallback.x
-		const posY = y ?? fallback.y
 
 		const window = this.backend.createWindow({
 			title,
 			width,
 			height,
-			x: Math.round(posX),
-			y: Math.round(posY),
+			x: Math.round(x ?? container.x + container.width - width - 10),
+			y: Math.round(y ?? container.y + 10),
+			parent: container,
 			resizable: true,
 			utility: true,
 			accelerated: false,

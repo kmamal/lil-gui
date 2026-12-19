@@ -16,11 +16,6 @@ const createDefaultBackend = () => {
 			return sdl.video.createWindow(options)
 		},
 
-		getDisplayBounds () {
-			const display = sdl.video.displays[0]
-			return display ? display.geometry : { x: 0, y: 0, width: 1920, height: 1080 }
-		},
-
 		clipboard: sdl.clipboard,
 
 	}

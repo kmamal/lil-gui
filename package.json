@@ -24,7 +24,9 @@
     "test": "node --test --test-timeout=60000 tests"
   },
   "dependencies": {
-    "@kmamal/sdl": ">=1.0.0-13",
     "@napi-rs/canvas": "1.0.10"
+  },
+  "peerDependencies": {
+    "@kmamal/sdl": ">=1.0.0-14"
   }
 }

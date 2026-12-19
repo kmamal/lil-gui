@@ -8,8 +8,8 @@ import { Controller, BooleanController, ColorController, FunctionController, Num
 const roots = new Set()
 
 class GUI {
-	constructor ({ parent, autoPlace = parent === undefined, container, width, title = 'Controls', closeFolders = false, x, y } = {}) {
-		if (container !== undefined) { throw new Error('lil-gui: the container option is not supported') }
+	constructor ({ parent, autoPlace = parent === undefined, container = GUI.container, width, title = 'Controls', closeFolders = false, x, y } = {}) {
+		if (parent === undefined && autoPlace && !container) { throw new Error('lil-gui: pass the window to attach to as the container option, or set GUI.container') }
 		this.parent = parent
 		this.root = parent ? parent.root : this
 		this.children = []
@@ -43,6 +43,7 @@ class GUI {
 				const backend = GUI.backend ?? getDefaultBackend()
 
 				this._panel = Panel.create(this, backend, {
+					container,
 					title,
 					width: width ?? theme.width,
 					x,
@@ -478,5 +479,6 @@ class GUI {
 }
 
 GUI.backend = null
+GUI.container = null
 
 export { GUI }

@@ -68,7 +68,13 @@ const createBackend = (scale = 1, displayHeight = 1000) => {
 			backend.windows.push(window)
 			return window
 		},
-		getDisplayBounds: () => ({ x: 0, y: 0, width: 1600, height: displayHeight }),
+	}
+	backend.container = {
+		x: 100,
+		y: 50,
+		width: 1200,
+		height: 800,
+		display: { geometry: { x: 0, y: 0, width: 1600, height: displayHeight } },
 	}
 	backend.clipboard = {
 		get text () {
@@ -373,7 +379,6 @@ describe('lil-gui model', () => {
 		assert.equal(c._displayText(), '1.23')
 	})
 	it('fails loudly on unsupported DOM access', () => {
-		assert.throws(() => new GUI({ autoPlace: false, container: {} }), /container option is not supported/u)
 		assert.throws(() => { gui.domElement.style.right = '0px' }, /style\.right is not supported/u)
 		assert.throws(() => gui.domElement.addEventListener('x', () => {}), TypeError)
 		assert.throws(() => gui.$children.appendChild({}), TypeError)
@@ -401,6 +406,7 @@ describe('lil-gui window', () => {
 	const setup = (options = {}, scale = 1, displayHeight = 1000) => {
 		backend = createBackend(scale, displayHeight)
 		GUI.backend = backend
+		GUI.container = backend.container
 		gui = new GUI(options)
 		window = backend.windows[0]
 		o = { n: 5,
@@ -418,6 +424,7 @@ describe('lil-gui window', () => {
 	afterEach(() => {
 		GUI.destroyAll()
 		GUI.backend = null
+		GUI.container = null
 	})
 
 	it('opens a window sized to the content', () => {
@@ -430,6 +437,28 @@ describe('lil-gui window', () => {
 		gui.add(o, 'n')
 		flush(gui)
 		assert.deepEqual(window.sizes.at(-1), [ 300, 77 ])
+	})
+	it('opens a child window in the top right of the container', () => {
+		setup({ width: 300 })
+		assert.equal(window.options.parent, backend.container)
+		assert.equal(window.options.utility, true)
+		assert.equal(window.options.x, 990)
+		assert.equal(window.options.y, 60)
+	})
+	it('takes the container as an option and places the window at x and y', () => {
+		backend = createBackend()
+		GUI.backend = backend
+		const container = { ...backend.container }
+		gui = new GUI({ container, x: 5, y: 7 })
+		window = backend.windows[0]
+		assert.equal(window.options.parent, container)
+		assert.equal(window.options.x, 5)
+		assert.equal(window.options.y, 7)
+	})
+	it('requires a container unless autoPlace is false', () => {
+		GUI.backend = createBackend()
+		assert.throws(() => new GUI(), /container option/u)
+		assert.ok(new GUI({ autoPlace: false }))
 	})
 	it('uses a software renderer so it cannot disturb the OpenGL context of other windows', () => {
 		setup()
@@ -457,6 +486,7 @@ describe('lil-gui window', () => {
 				createWindow () {
 					throw new Error('no display')
 				} }
+			GUI.container = GUI.backend.container
 			const g = new GUI()
 			const v = { a: 1 }
 			g.add(v, 'a').setValue(2)
