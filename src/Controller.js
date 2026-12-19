@@ -1,1055 +1,786 @@
-import { theme } from './theme.js';
-import { font, roundRect, fillRoundRect, fitText, drawText, contains, clamp } from './draw.js';
-import { createElementStub } from './dom.js';
-import { getColorFormat, parseColorString, toRGB, rgbToHex, rgbToInt } from './color.js';
-import { OptionPopup, ColorPopup } from './popups.js';
+import { theme } from './theme.js'
+import { font, roundRect, fillRoundRect, fitText, drawText, contains, clamp } from './draw.js'
+import { createElementStub } from './dom.js'
+import { getColorFormat, parseColorString, toRGB, rgbToHex, rgbToInt } from './color.js'
+import { OptionPopup, ColorPopup } from './popups.js'
 
 class Controller {
+	constructor (parent, object, property, className) {
+		this.parent = parent
+		this.object = object
+		this.property = property
 
-	constructor( parent, object, property, className ) {
+		this._className = className
+		this._disabled = false
+		this._hidden = false
+		this._name = property
+		this._listening = false
+		this._listenPrevValue = undefined
+		this._changed = false
+		this._onChange = undefined
+		this._onFinishChange = undefined
 
-		this.parent = parent;
-		this.object = object;
-		this.property = property;
+		this._x = 0
+		this._y = 0
+		this._w = 0
+		this._nameW = 0
 
-		this._className = className;
-		this._disabled = false;
-		this._hidden = false;
-		this._name = property;
-		this._listening = false;
-		this._listenPrevValue = undefined;
-		this._changed = false;
-		this._onChange = undefined;
-		this._onFinishChange = undefined;
+		this.domElement = createElementStub((visible) => this.show(visible))
+		this.initialValue = this.getValue()
 
-		this._x = 0;
-		this._y = 0;
-		this._w = 0;
-		this._nameW = 0;
-
-		this.domElement = createElementStub( ( visible ) => this.show( visible ) );
-		this.initialValue = this.getValue();
-
-		parent.children.push( this );
-		parent.controllers.push( this );
-		parent._invalidate();
-
+		parent.children.push(this)
+		parent.controllers.push(this)
+		parent._invalidate()
 	}
 
-	name( name ) {
-
-		this._name = name;
-		this._invalidate();
-		return this;
-
+	name (name) {
+		this._name = name
+		this._invalidate()
+		return this
 	}
 
-	onChange( callback ) {
-
-		this._onChange = callback;
-		return this;
-
+	onChange (callback) {
+		this._onChange = callback
+		return this
 	}
 
-	_callOnChange() {
-
-		this.parent._callOnChange( this );
-
-		if ( this._onChange !== undefined ) {
-
-			this._onChange.call( this, this.getValue() );
-
+	_callOnChange () {
+		this.parent._callOnChange(this)
+		if (this._onChange !== undefined) {
+			this._onChange(this.getValue())
 		}
 
-		this._changed = true;
-
+		this._changed = true
 	}
 
-	onFinishChange( callback ) {
-
-		this._onFinishChange = callback;
-		return this;
-
+	onFinishChange (callback) {
+		this._onFinishChange = callback
+		return this
 	}
 
-	_callOnFinishChange() {
-
-		if ( this._changed ) {
-
-			this.parent._callOnFinishChange( this );
-
-			if ( this._onFinishChange !== undefined ) {
-
-				this._onFinishChange.call( this, this.getValue() );
-
+	_callOnFinishChange () {
+		if (this._changed) {
+			this.parent._callOnFinishChange(this)
+			if (this._onFinishChange !== undefined) {
+				this._onFinishChange(this.getValue())
 			}
-
 		}
 
-		this._changed = false;
-
+		this._changed = false
 	}
 
-	reset() {
-
-		this.setValue( this.initialValue );
-		this._callOnFinishChange();
-		return this;
-
+	reset () {
+		this.setValue(this.initialValue)
+		this._callOnFinishChange()
+		return this
 	}
 
-	enable( enabled = true ) {
-
-		return this.disable( ! enabled );
-
+	enable (enabled = true) {
+		return this.disable(!enabled)
 	}
 
-	disable( disabled = true ) {
+	disable (disabled = true) {
+		if (disabled === this._disabled) { return this }
 
-		if ( disabled === this._disabled ) return this;
+		this._disabled = disabled
+		this._invalidate()
 
-		this._disabled = disabled;
-		this._invalidate();
-
-		return this;
-
+		return this
 	}
 
-	show( show = true ) {
+	show (show = true) {
+		this._hidden = !show
+		this._invalidate()
 
-		this._hidden = ! show;
-		this._invalidate();
-
-		return this;
-
+		return this
 	}
 
-	hide() {
-
-		return this.show( false );
-
+	hide () {
+		return this.show(false)
 	}
 
-	options( options ) {
+	options (options) {
+		const controller = this.parent.add(this.object, this.property, options)
+		controller.name(this._name)
+		this.destroy()
 
-		const controller = this.parent.add( this.object, this.property, options );
-		controller.name( this._name );
-		this.destroy();
-
-		return controller;
-
+		return controller
 	}
 
-	min() {
-
-		return this;
-
+	min () {
+		return this
 	}
 
-	max() {
-
-		return this;
-
+	max () {
+		return this
 	}
 
-	step() {
-
-		return this;
-
+	step () {
+		return this
 	}
 
-	decimals() {
-
-		return this;
-
+	decimals () {
+		return this
 	}
 
-	listen( listen = true ) {
+	listen (listen = true) {
+		this._listening = listen
 
-		this._listening = listen;
-
-		if ( listen ) {
-
-			this._listenPrevValue = this.save();
-			this.parent.root._listeners.add( this );
-
-		} else {
-
-			this.parent.root._listeners.delete( this );
-
+		if (listen) {
+			this._listenPrevValue = this.save()
+			this.parent.root._listeners.add(this)
+		}
+		else {
+			this.parent.root._listeners.delete(this)
 		}
 
-		return this;
-
+		return this
 	}
 
-	_poll() {
+	_poll () {
+		const current = this.save()
 
-		const current = this.save();
+		if (current !== this._listenPrevValue) { this.updateDisplay() }
 
-		if ( current !== this._listenPrevValue ) this.updateDisplay();
-
-		this._listenPrevValue = current;
-
+		this._listenPrevValue = current
 	}
 
-	getValue() {
-
-		return this.object[ this.property ];
-
+	getValue () {
+		return this.object[this.property]
 	}
 
-	setValue( value ) {
-
-		if ( this.getValue() !== value ) {
-
-			this.object[ this.property ] = value;
-			this._callOnChange();
-			this.updateDisplay();
-
+	setValue (value) {
+		if (this.getValue() !== value) {
+			this.object[this.property] = value
+			this._callOnChange()
+			this.updateDisplay()
 		}
 
-		return this;
-
+		return this
 	}
 
-	updateDisplay() {
-
-		this._invalidate();
-		return this;
-
+	updateDisplay () {
+		this._invalidate()
+		return this
 	}
 
-	load( value ) {
-
-		this.setValue( value );
-		this._callOnFinishChange();
-		return this;
-
+	load (value) {
+		this.setValue(value)
+		this._callOnFinishChange()
+		return this
 	}
 
-	save() {
-
-		return this.getValue();
-
+	save () {
+		return this.getValue()
 	}
 
-	destroy() {
+	destroy () {
+		this.listen(false)
+		this.parent._forget(this)
+		const children = this.parent.children
+		const controllers = this.parent.controllers
 
-		this.listen( false );
-		this.parent._forget( this );
-
-		const children = this.parent.children;
-		const controllers = this.parent.controllers;
-
-		children.splice( children.indexOf( this ), 1 );
-		controllers.splice( controllers.indexOf( this ), 1 );
-
-		this.parent._invalidate();
-
+		children.splice(children.indexOf(this), 1)
+		controllers.splice(controllers.indexOf(this), 1)
+		this.parent._invalidate()
 	}
 
-	_invalidate() {
-
-		this.parent._invalidate();
-
+	_invalidate () {
+		this.parent._invalidate()
 	}
 
-	_height() {
-
-		return this._hidden ? 0 : theme.widgetHeight;
-
+	_height () {
+		return this._hidden ? 0 : theme.widgetHeight
 	}
 
-	_layout( ctx, x, y, w ) {
+	_layout (ctx, x, y, w) {
+		this._x = x
+		this._y = y
+		this._w = w
 
-		this._x = x;
-		this._y = y;
-		this._w = w;
+		const innerW = w - 2 * theme.padding
 
-		const innerW = w - 2 * theme.padding;
+		ctx.font = font()
 
-		ctx.font = font();
+		const wanted = ctx.measureText(this._name).width + theme.spacing
 
-		const wanted = ctx.measureText( this._name ).width + theme.spacing;
-
-		this._nameW = Math.min( Math.max( innerW * theme.nameWidth, wanted ), innerW * 0.7 );
-
+		this._nameW = Math.min(Math.max(innerW * theme.nameWidth, wanted), innerW * 0.7)
 	}
 
-	_row() {
-
-		return { x: this._x, y: this._y, w: this._w, h: theme.widgetHeight };
-
+	_row () {
+		return { x: this._x, y: this._y, w: this._w, h: theme.widgetHeight }
 	}
 
-	_inner() {
-
-		return { x: this._x + theme.padding, y: this._y, w: this._w - 2 * theme.padding, h: theme.widgetHeight };
-
+	_inner () {
+		return { x: this._x + theme.padding, y: this._y, w: this._w - 2 * theme.padding, h: theme.widgetHeight }
 	}
 
-	_nameRect() {
+	_nameRect () {
+		const inner = this._inner()
 
-		const inner = this._inner();
-
-		return { x: inner.x, y: inner.y, w: this._nameW, h: inner.h };
-
+		return { x: inner.x, y: inner.y, w: this._nameW, h: inner.h }
 	}
 
-	_widgetRect() {
+	_widgetRect () {
+		const inner = this._inner()
 
-		const inner = this._inner();
-
-		return { x: inner.x + this._nameW, y: inner.y, w: inner.w - this._nameW, h: inner.h };
-
+		return { x: inner.x + this._nameW, y: inner.y, w: inner.w - this._nameW, h: inner.h }
 	}
 
-	_hitPart( x, y ) {
+	_hitPart (x, y) {
+		if (contains(this._row(), x, y) === false) { return null }
 
-		if ( contains( this._row(), x, y ) === false ) return null;
-
-		return this._partAt( x, y );
-
+		return this._partAt(x, y)
 	}
 
-	_partAt() {
-
-		return 'widget';
-
+	_partAt () {
+		return 'widget'
 	}
 
-	_paint( ctx, view ) {
+	_paint (ctx, view) {
+		if (this._disabled) { ctx.globalAlpha = theme.disabledOpacity }
 
-		if ( this._disabled ) ctx.globalAlpha = theme.disabledOpacity;
-
-		this._draw( ctx, view );
-
-		ctx.globalAlpha = 1;
-
+		this._draw(ctx, view)
+		ctx.globalAlpha = 1
 	}
 
-	_drawName( ctx ) {
+	_drawName (ctx) {
+		const rect = this._nameRect()
 
-		const rect = this._nameRect();
-
-		ctx.font = font();
-		drawText( ctx, fitText( ctx, this._name, rect.w - theme.spacing ), rect.x, rect.y + rect.h / 2 + 0.5, theme.textColor );
-
+		ctx.font = font()
+		drawText(ctx, fitText(ctx, this._name, rect.w - theme.spacing), rect.x, rect.y + rect.h / 2 + 0.5, theme.textColor)
 	}
 
-	_draw( ctx ) {
-
-		this._drawName( ctx );
-
+	_draw (ctx) {
+		this._drawName(ctx)
 	}
 
-	_pointerDown() {}
+	_pointerDown () {}
 
-	_pointerMove() {}
+	_pointerMove () {}
 
-	_pointerUp() {}
+	_pointerUp () {}
 
-	_wheel() {
-
-		return false;
-
+	_wheel () {
+		return false
 	}
 
-	_keyDown() {
-
-		return false;
-
+	_keyDown () {
+		return false
 	}
 
-	_arrowKeyMultiplier( modifiers ) {
+	_arrowKeyMultiplier (modifiers) {
+		let multiplier = this._stepExplicit ? 1 : 10
 
-		let multiplier = this._stepExplicit ? 1 : 10;
+		if (modifiers.shift) { multiplier *= 10 }
+		else if (modifiers.alt) { multiplier /= 10 }
 
-		if ( modifiers.shift ) multiplier *= 10;
-		else if ( modifiers.alt ) multiplier /= 10;
-
-		return multiplier;
-
+		return multiplier
 	}
-
 }
 
 class BooleanController extends Controller {
-
-	constructor( parent, object, property ) {
-
-		super( parent, object, property, 'boolean' );
-
+	constructor (parent, object, property) {
+		super(parent, object, property, 'boolean')
 	}
 
-	_box() {
+	_box () {
+		const widget = this._widgetRect()
+		const size = theme.checkboxSize
 
-		const widget = this._widgetRect();
-		const size = theme.checkboxSize;
-
-		return { x: widget.x, y: widget.y + ( widget.h - size ) / 2, w: size, h: size };
-
+		return { x: widget.x, y: widget.y + (widget.h - size) / 2, w: size, h: size }
 	}
 
-	_draw( ctx, view ) {
+	_draw (ctx, view) {
+		this._drawName(ctx)
+		const box = this._box()
+		const checked = this.getValue() === true
 
-		this._drawName( ctx );
-
-		const box = this._box();
-		const checked = this.getValue() === true;
-
-		fillRoundRect( ctx, box.x, box.y, box.w, box.h, view.isHover( this ) ? theme.hoverColor : theme.widgetColor );
-
-		if ( checked ) {
-
-			ctx.strokeStyle = theme.textColor;
-			ctx.lineWidth = 1.5;
-			ctx.lineCap = 'round';
-			ctx.lineJoin = 'round';
-			ctx.beginPath();
-			ctx.moveTo( box.x + box.w * 0.25, box.y + box.h * 0.54 );
-			ctx.lineTo( box.x + box.w * 0.43, box.y + box.h * 0.72 );
-			ctx.lineTo( box.x + box.w * 0.76, box.y + box.h * 0.30 );
-			ctx.stroke();
-
+		fillRoundRect(ctx, box.x, box.y, box.w, box.h, view.isHover(this) ? theme.hoverColor : theme.widgetColor)
+		if (checked) {
+			ctx.strokeStyle = theme.textColor
+			ctx.lineWidth = 1.5
+			ctx.lineCap = 'round'
+			ctx.lineJoin = 'round'
+			ctx.beginPath()
+			ctx.moveTo(box.x + box.w * 0.25, box.y + box.h * 0.54)
+			ctx.lineTo(box.x + box.w * 0.43, box.y + box.h * 0.72)
+			ctx.lineTo(box.x + box.w * 0.76, box.y + box.h * 0.30)
+			ctx.stroke()
 		}
-
 	}
 
-	_pointerDown() {
-
-		this.setValue( ! this.getValue() );
-		this._callOnFinishChange();
-
+	_pointerDown () {
+		this.setValue(!this.getValue())
+		this._callOnFinishChange()
 	}
-
 }
 
 class StringController extends Controller {
-
-	constructor( parent, object, property ) {
-
-		super( parent, object, property, 'string' );
-
+	constructor (parent, object, property) {
+		super(parent, object, property, 'string')
 	}
 
-	_partAt( x, y ) {
-
-		return contains( this._widgetRect(), x, y ) ? 'input' : 'name';
-
+	_partAt (x, y) {
+		return contains(this._widgetRect(), x, y) ? 'input' : 'name'
 	}
 
-	_draw( ctx, view ) {
-
-		this._drawName( ctx );
-		view.drawInput( ctx, this, 'input', this._widgetRect(), String( this.getValue() ), theme.stringColor, false );
-
+	_draw (ctx, view) {
+		this._drawName(ctx)
+		view.drawInput(ctx, this, 'input', this._widgetRect(), String(this.getValue()), theme.stringColor, false)
 	}
 
-	_pointerDown( view, part, x ) {
+	_pointerDown (view, part, x) {
+		if (part !== 'input') { return }
 
-		if ( part !== 'input' ) return;
-
-		view.beginEdit( this, 'input', String( this.getValue() ), {
-			onInput: ( text ) => this.setValue( text ),
-			onCommit: () => this._callOnFinishChange()
-		}, x );
-
+		view.beginEdit(this, 'input', String(this.getValue()), {
+			onInput: (text) => this.setValue(text),
+			onCommit: () => this._callOnFinishChange(),
+		}, x)
 	}
-
 }
 
 class FunctionController extends Controller {
-
-	constructor( parent, object, property ) {
-
-		super( parent, object, property, 'function' );
-
+	constructor (parent, object, property) {
+		super(parent, object, property, 'function')
 	}
 
-	setValue() {
-
-		return this;
-
+	setValue () {
+		return this
 	}
 
-	_draw( ctx, view ) {
+	_draw (ctx, view) {
+		const rect = this._inner()
+		const pressed = view.isActive(this)
+		const color = pressed ? theme.focusColor : view.isHover(this) ? theme.hoverColor : theme.widgetColor
 
-		const rect = this._inner();
-		const pressed = view.isActive( this );
-		const color = pressed ? theme.focusColor : view.isHover( this ) ? theme.hoverColor : theme.widgetColor;
-
-		fillRoundRect( ctx, rect.x, rect.y, rect.w, rect.h, color );
-
-		ctx.font = font();
-		drawText( ctx, fitText( ctx, this._name, rect.w - 2 * theme.spacing ), rect.x + rect.w / 2, rect.y + rect.h / 2 + 0.5, theme.textColor, 'center' );
-
+		fillRoundRect(ctx, rect.x, rect.y, rect.w, rect.h, color)
+		ctx.font = font()
+		drawText(ctx, fitText(ctx, this._name, rect.w - 2 * theme.spacing), rect.x + rect.w / 2, rect.y + rect.h / 2 + 0.5, theme.textColor, 'center')
 	}
 
-	_pointerUp( view, part, x, y ) {
+	_pointerUp (view, part, x, y) {
+		if (contains(this._row(), x, y) === false) { return }
 
-		if ( contains( this._row(), x, y ) === false ) return;
-
-		this.getValue().call( this.object );
-		this._callOnChange();
-
+		this.getValue().call(this.object)
+		this._callOnChange()
 	}
-
 }
 
 class OptionController extends Controller {
-
-	constructor( parent, object, property, options ) {
-
-		super( parent, object, property, 'option' );
-
-		this.options( options );
-
+	constructor (parent, object, property, options) {
+		super(parent, object, property, 'option')
+		this.options(options)
 	}
 
-	options( options ) {
+	options (options) {
+		this._values = Array.isArray(options) ? options : Object.values(options)
+		this._names = Array.isArray(options) ? options : Object.keys(options)
+		this.updateDisplay()
 
-		this._values = Array.isArray( options ) ? options : Object.values( options );
-		this._names = Array.isArray( options ) ? options : Object.keys( options );
-
-		this.updateDisplay();
-
-		return this;
-
+		return this
 	}
 
-	_displayText() {
-
-		const value = this.getValue();
-		const index = this._values.indexOf( value );
-
-		return String( index === - 1 ? value : this._names[ index ] );
-
+	_displayText () {
+		const value = this.getValue()
+		const index = this._values.indexOf(value)
+		return String(index === -1 ? value : this._names[index])
 	}
 
-	_draw( ctx, view ) {
+	_draw (ctx, view) {
+		this._drawName(ctx)
+		const rect = this._widgetRect()
+		const open = view.popup !== null && view.popup.owner === this
+		const color = open ? theme.focusColor : view.isHover(this) ? theme.hoverColor : theme.widgetColor
 
-		this._drawName( ctx );
+		fillRoundRect(ctx, rect.x, rect.y, rect.w, rect.h, color)
+		ctx.font = font()
+		drawText(ctx, fitText(ctx, this._displayText(), rect.w - 22), rect.x + theme.inputPadding + 2, rect.y + rect.h / 2 + 0.5, theme.textColor)
+		const cx = rect.x + rect.w - 10
+		const cy = rect.y + rect.h / 2
 
-		const rect = this._widgetRect();
-		const open = view.popup !== null && view.popup.owner === this;
-		const color = open ? theme.focusColor : view.isHover( this ) ? theme.hoverColor : theme.widgetColor;
-
-		fillRoundRect( ctx, rect.x, rect.y, rect.w, rect.h, color );
-
-		ctx.font = font();
-		drawText( ctx, fitText( ctx, this._displayText(), rect.w - 22 ), rect.x + theme.inputPadding + 2, rect.y + rect.h / 2 + 0.5, theme.textColor );
-
-		const cx = rect.x + rect.w - 10;
-		const cy = rect.y + rect.h / 2;
-
-		ctx.fillStyle = theme.textColor;
-		ctx.beginPath();
-		ctx.moveTo( cx - 3.5, cy - 1.5 );
-		ctx.lineTo( cx + 3.5, cy - 1.5 );
-		ctx.lineTo( cx, cy + 2.5 );
-		ctx.closePath();
-		ctx.fill();
-
+		ctx.fillStyle = theme.textColor
+		ctx.beginPath()
+		ctx.moveTo(cx - 3.5, cy - 1.5)
+		ctx.lineTo(cx + 3.5, cy - 1.5)
+		ctx.lineTo(cx, cy + 2.5)
+		ctx.closePath()
+		ctx.fill()
 	}
 
-	_pointerDown( view ) {
-
-		view.togglePopup( this, () => new OptionPopup( this ) );
-
+	_pointerDown (view) {
+		view.togglePopup(this, () => new OptionPopup(this))
 	}
 
-	_select( index ) {
-
-		this.setValue( this._values[ index ] );
-		this._callOnFinishChange();
-
+	_select (index) {
+		this.setValue(this._values[index])
+		this._callOnFinishChange()
 	}
-
 }
 
 class NumberController extends Controller {
+	constructor (parent, object, property, min, max, step) {
+		super(parent, object, property, 'number')
+		this._min = min
+		this._max = max
+		this._step = step
+		this._stepExplicit = step !== undefined
+		this._decimals = undefined
+		this._hasSlider = false
+		this._drag = null
 
-	constructor( parent, object, property, min, max, step ) {
+		if (this._stepExplicit === false) { this._step = this._getImplicitStep() }
 
-		super( parent, object, property, 'number' );
-
-		this._min = min;
-		this._max = max;
-		this._step = step;
-		this._stepExplicit = step !== undefined;
-		this._decimals = undefined;
-		this._hasSlider = false;
-		this._drag = null;
-
-		if ( this._stepExplicit === false ) this._step = this._getImplicitStep();
-
-		this._onUpdateMinMax();
-
+		this._onUpdateMinMax()
 	}
 
-	get _hasMin() {
-
-		return this._min !== undefined;
-
+	get _hasMin () {
+		return this._min !== undefined
 	}
 
-	get _hasMax() {
-
-		return this._max !== undefined;
-
+	get _hasMax () {
+		return this._max !== undefined
 	}
 
-	min( min ) {
-
-		this._min = min;
-		this._onUpdateMinMax();
-		return this;
-
+	min (min) {
+		this._min = min
+		this._onUpdateMinMax()
+		return this
 	}
 
-	max( max ) {
-
-		this._max = max;
-		this._onUpdateMinMax();
-		return this;
-
+	max (max) {
+		this._max = max
+		this._onUpdateMinMax()
+		return this
 	}
 
-	step( step, explicit = true ) {
-
-		this._step = step;
-		this._stepExplicit = explicit;
-		return this;
-
+	step (step, explicit = true) {
+		this._step = step
+		this._stepExplicit = explicit
+		return this
 	}
 
-	decimals( decimals ) {
-
-		this._decimals = decimals;
-		this.updateDisplay();
-		return this;
-
+	decimals (decimals) {
+		this._decimals = decimals
+		this.updateDisplay()
+		return this
 	}
 
-	_onUpdateMinMax() {
-
-		if ( this._hasSlider === false && this._hasMin && this._hasMax ) {
-
-			if ( this._stepExplicit === false ) this.step( this._getImplicitStep(), false );
-
-			this._hasSlider = true;
-			this.updateDisplay();
-
+	_onUpdateMinMax () {
+		if (this._hasSlider === false && this._hasMin && this._hasMax) {
+			if (this._stepExplicit === false) { this.step(this._getImplicitStep(), false) }
+			this._hasSlider = true
+			this.updateDisplay()
 		}
-
 	}
 
-	_getImplicitStep() {
+	_getImplicitStep () {
+		if (this._hasMin && this._hasMax) { return (this._max - this._min) / 1000 }
 
-		if ( this._hasMin && this._hasMax ) return ( this._max - this._min ) / 1000;
-
-		return 0.1;
-
+		return 0.1
 	}
 
-	_snap( value ) {
+	_snap (value) {
+		let offset = 0
 
-		let offset = 0;
+		if (this._hasMin) { offset = this._min }
+		else if (this._hasMax) { offset = this._max }
 
-		if ( this._hasMin ) offset = this._min;
-		else if ( this._hasMax ) offset = this._max;
+		const rounded = Math.round((value - offset) / this._step) * this._step + offset
 
-		const rounded = Math.round( ( value - offset ) / this._step ) * this._step + offset;
-
-		return parseFloat( rounded.toPrecision( 15 ) );
-
+		return parseFloat(rounded.toPrecision(15))
 	}
 
-	_clamp( value ) {
+	_clamp (value) {
+		if (value < this._min) { return this._min }
+		if (value > this._max) { return this._max }
 
-		if ( value < this._min ) value = this._min;
-		if ( value > this._max ) value = this._max;
-
-		return value;
-
+		return value
 	}
 
-	_snapClampSetValue( value ) {
-
-		this.setValue( this._clamp( this._snap( value ) ) );
-
+	_snapClampSetValue (value) {
+		this.setValue(this._clamp(this._snap(value)))
 	}
 
-	_displayText() {
+	_displayText () {
+		const value = this.getValue()
 
-		const value = this.getValue();
-
-		return this._decimals === undefined ? String( value ) : Number( value ).toFixed( this._decimals );
-
+		return this._decimals === undefined ? String(value) : Number(value).toFixed(this._decimals)
 	}
 
-	_rects() {
+	_rects () {
+		const widget = this._widgetRect()
 
-		const widget = this._widgetRect();
+		if (this._hasSlider === false) { return { input: widget } }
 
-		if ( this._hasSlider === false ) return { input: widget };
-
-		const inputW = Math.max( theme.sliderInputMinWidth, widget.w * theme.sliderInputWidth );
-		const sliderW = widget.w - inputW - theme.spacing;
+		const inputW = Math.max(theme.sliderInputMinWidth, widget.w * theme.sliderInputWidth)
+		const sliderW = widget.w - inputW - theme.spacing
 
 		return {
 			slider: { x: widget.x, y: widget.y, w: sliderW, h: widget.h },
-			input: { x: widget.x + sliderW + theme.spacing, y: widget.y, w: inputW, h: widget.h }
-		};
-
+			input: { x: widget.x + sliderW + theme.spacing, y: widget.y, w: inputW, h: widget.h },
+		}
 	}
 
-	_partAt( x, y ) {
+	_partAt (x, y) {
+		const rects = this._rects()
 
-		const rects = this._rects();
+		if (rects.slider && contains(rects.slider, x, y)) { return 'slider' }
+		if (contains(rects.input, x, y)) { return 'input' }
 
-		if ( rects.slider && contains( rects.slider, x, y ) ) return 'slider';
-		if ( contains( rects.input, x, y ) ) return 'input';
-
-		return 'name';
-
+		return 'name'
 	}
 
-	_draw( ctx, view ) {
+	_draw (ctx, view) {
+		this._drawName(ctx)
+		const rects = this._rects()
 
-		this._drawName( ctx );
+		if (rects.slider) {
+			const slider = rects.slider
+			const active = view.isActive(this, 'slider')
+			const color = active ? theme.focusColor : view.isHover(this, 'slider') ? theme.hoverColor : theme.widgetColor
 
-		const rects = this._rects();
-
-		if ( rects.slider ) {
-
-			const slider = rects.slider;
-			const active = view.isActive( this, 'slider' );
-			const color = active ? theme.focusColor : view.isHover( this, 'slider' ) ? theme.hoverColor : theme.widgetColor;
-
-			fillRoundRect( ctx, slider.x, slider.y, slider.w, slider.h, color );
-
-			const value = this.getValue();
-			const percent = clamp( ( value - this._min ) / ( this._max - this._min ), 0, 1 );
-
-			ctx.save();
-			roundRect( ctx, slider.x, slider.y, slider.w, slider.h );
-			ctx.clip();
-			ctx.fillStyle = theme.numberColor;
-			ctx.fillRect( slider.x, slider.y, slider.w * ( Number.isFinite( percent ) ? percent : 0 ), slider.h );
-			ctx.restore();
-
+			fillRoundRect(ctx, slider.x, slider.y, slider.w, slider.h, color)
+			const value = this.getValue()
+			const percent = clamp((value - this._min) / (this._max - this._min), 0, 1)
+			ctx.save()
+			roundRect(ctx, slider.x, slider.y, slider.w, slider.h)
+			ctx.clip()
+			ctx.fillStyle = theme.numberColor
+			ctx.fillRect(slider.x, slider.y, slider.w * (Number.isFinite(percent) ? percent : 0), slider.h)
+			ctx.restore()
 		}
 
-		view.drawInput( ctx, this, 'input', rects.input, this._displayText(), theme.numberColor, false );
-
+		view.drawInput(ctx, this, 'input', rects.input, this._displayText(), theme.numberColor, false)
 	}
 
-	_setFromSlider( x ) {
-
-		const slider = this._rects().slider;
-		const t = clamp( ( x - slider.x ) / slider.w, 0, 1 );
-
-		this._snapClampSetValue( this._min + t * ( this._max - this._min ) );
-
+	_setFromSlider (x) {
+		const slider = this._rects().slider
+		const t = clamp((x - slider.x) / slider.w, 0, 1)
+		this._snapClampSetValue(this._min + t * (this._max - this._min))
 	}
 
-	_pointerDown( view, part, x, y ) {
-
-		if ( part === 'slider' ) {
-
-			view.focus = this;
-			this._setFromSlider( x );
-
-		} else if ( part === 'input' ) {
-
-			view.focus = this;
-			this._drag = { startY: y, lastY: y, moved: false, initValue: this.getValue(), delta: 0 };
-
+	_pointerDown (view, part, x, y) {
+		if (part === 'slider') {
+			view.focus = this
+			this._setFromSlider(x)
 		}
-
+		else if (part === 'input') {
+			view.focus = this
+			this._drag = { startY: y, lastY: y, moved: false, initValue: this.getValue(), delta: 0 }
+		}
 	}
 
-	_pointerMove( view, part, x, y ) {
+	_pointerMove (view, part, x, y) {
+		if (part === 'slider') {
+			this._setFromSlider(x)
+		}
+		else if (part === 'input' && this._drag !== null) {
+			const drag = this._drag
 
-		if ( part === 'slider' ) {
-
-			this._setFromSlider( x );
-
-		} else if ( part === 'input' && this._drag !== null ) {
-
-			const drag = this._drag;
-
-			if ( drag.moved === false && Math.abs( y - drag.startY ) <= 5 ) {
-
-				drag.lastY = y;
-				return;
-
+			if (drag.moved === false && Math.abs(y - drag.startY) <= 5) {
+				drag.lastY = y
+				return
 			}
 
-			drag.moved = true;
-			drag.delta += ( drag.lastY - y ) * this._step * this._arrowKeyMultiplier( view.modifiers );
-			drag.lastY = y;
+			drag.moved = true
+			drag.delta += (drag.lastY - y) * this._step * this._arrowKeyMultiplier(view.modifiers)
+			drag.lastY = y
 
-			if ( drag.initValue + drag.delta > this._max ) drag.delta = this._max - drag.initValue;
-			else if ( drag.initValue + drag.delta < this._min ) drag.delta = this._min - drag.initValue;
+			if (drag.initValue + drag.delta > this._max) { drag.delta = this._max - drag.initValue }
+			else if (drag.initValue + drag.delta < this._min) { drag.delta = this._min - drag.initValue }
 
-			this._snapClampSetValue( drag.initValue + drag.delta );
-
+			this._snapClampSetValue(drag.initValue + drag.delta)
 		}
-
 	}
 
-	_pointerUp( view, part, x ) {
+	_pointerUp (view, part, x) {
+		if (part === 'slider') {
+			this._callOnFinishChange()
+		}
+		else if (part === 'input' && this._drag !== null) {
+			const moved = this._drag.moved
 
-		if ( part === 'slider' ) {
+			this._drag = null
 
-			this._callOnFinishChange();
-
-		} else if ( part === 'input' && this._drag !== null ) {
-
-			const moved = this._drag.moved;
-
-			this._drag = null;
-
-			if ( moved ) {
-
-				this._callOnFinishChange();
-				return;
-
+			if (moved) {
+				this._callOnFinishChange()
+				return
 			}
 
-			view.beginEdit( this, 'input', this._displayText(), {
-				onInput: ( text ) => {
-
-					let value = parseFloat( text );
-
-					if ( isNaN( value ) ) return;
-					if ( this._stepExplicit ) value = this._snap( value );
-
-					this.setValue( this._clamp( value ) );
-
+			view.beginEdit(this, 'input', this._displayText(), {
+				onInput: (text) => {
+					let value = parseFloat(text)
+					if (isNaN(value)) { return }
+					if (this._stepExplicit) { value = this._snap(value) }
+					this.setValue(this._clamp(value))
 				},
-				onStep: ( direction, modifiers ) => {
-
-					this._snapClampSetValue( this.getValue() + direction * this._step * this._arrowKeyMultiplier( modifiers ) );
-
-					return this._displayText();
-
+				onStep: (direction, modifiers) => {
+					this._snapClampSetValue(this.getValue() + direction * this._step * this._arrowKeyMultiplier(modifiers))
+					return this._displayText()
 				},
-				onCommit: () => this._callOnFinishChange()
-			}, x );
-
+				onCommit: () => this._callOnFinishChange(),
+			}, x)
 		}
-
 	}
 
-	_keyDown( view, event ) {
+	_keyDown (view, event) {
+		let direction
 
-		let direction = 0;
+		if (event.key === 'up' || event.key === 'right') { direction = 1 }
+		else if (event.key === 'down' || event.key === 'left') { direction = -1 }
+		else { return false }
 
-		if ( event.key === 'up' || event.key === 'right' ) direction = 1;
-		else if ( event.key === 'down' || event.key === 'left' ) direction = - 1;
-		else return false;
+		this._snapClampSetValue(this.getValue() + direction * this._step * this._arrowKeyMultiplier(view.modifiers))
+		this._callOnFinishChange()
 
-		this._snapClampSetValue( this.getValue() + direction * this._step * this._arrowKeyMultiplier( view.modifiers ) );
-		this._callOnFinishChange();
-
-		return true;
-
+		return true
 	}
 
-	_wheel( view, part, direction ) {
-
-		if ( part === 'slider' ) {
-
-			if ( view.maxScroll > 0 ) return false;
-
-		} else if ( part !== 'input' || view.focus !== this ) {
-
-			return false;
-
+	_wheel (view, part, direction) {
+		if (part === 'slider') {
+			if (view.maxScroll > 0) { return false }
+		}
+		else if (part !== 'input' || view.focus !== this) {
+			return false
 		}
 
-		this._snapClampSetValue( this.getValue() + direction * this._step * ( this._stepExplicit ? 1 : 10 ) );
+		this._snapClampSetValue(this.getValue() + direction * this._step * (this._stepExplicit ? 1 : 10))
+		const editing = view.editing
 
-		const editing = view.editing;
-
-		if ( editing !== null && editing.controller === this ) {
-
-			editing.field.text = this._displayText();
-			editing.field.setCaret( editing.field.text.length );
-			return true;
-
+		if (editing !== null && editing.controller === this) {
+			editing.field.text = this._displayText()
+			editing.field.setCaret(editing.field.text.length)
+			return true
 		}
 
-		clearTimeout( this._wheelTimeout );
-		this._wheelTimeout = setTimeout( () => this._callOnFinishChange(), 400 );
-
-		return true;
-
+		clearTimeout(this._wheelTimeout)
+		this._wheelTimeout = setTimeout(() => this._callOnFinishChange(), 400)
+		return true
 	}
-
 }
 
 class ColorController extends Controller {
-
-	constructor( parent, object, property, rgbScale = 1 ) {
-
-		super( parent, object, property, 'color' );
-
-		this._rgbScale = rgbScale;
-		this._format = getColorFormat( this.initialValue );
-
-		if ( this._format === null ) {
-
-			console.error( 'lil-gui: addColor failed. Unsupported color value for property', property, this.initialValue );
-
+	constructor (parent, object, property, rgbScale = 1) {
+		super(parent, object, property, 'color')
+		this._rgbScale = rgbScale
+		this._format = getColorFormat(this.initialValue)
+		if (this._format === null) {
+			console.error('lil-gui: addColor failed. Unsupported color value for property', property, this.initialValue)
 		}
 
-		this._initialValueHexString = this.save();
-
+		this._initialValueHexString = this.save()
 	}
 
-	reset() {
-
-		this._setRGB( parseColorString( this._initialValueHexString ) );
-		this._callOnFinishChange();
-		return this;
-
+	reset () {
+		this._setRGB(parseColorString(this._initialValueHexString))
+		this._callOnFinishChange()
+		return this
 	}
 
-	load( value ) {
-
-		this._setRGB( parseColorString( value ) );
-		this._callOnFinishChange();
-		return this;
-
+	load (value) {
+		this._setRGB(parseColorString(value))
+		this._callOnFinishChange()
+		return this
 	}
 
-	_getRGB() {
-
-		return toRGB( this.getValue(), this._format, this._rgbScale );
-
+	_getRGB () {
+		return toRGB(this.getValue(), this._format, this._rgbScale)
 	}
 
-	_setRGB( rgb ) {
+	_setRGB (rgb) {
+		const current = this._getRGB()
 
-		const current = this._getRGB();
+		if (current[0] === rgb[0] && current[1] === rgb[1] && current[2] === rgb[2]) { return }
 
-		if ( current[ 0 ] === rgb[ 0 ] && current[ 1 ] === rgb[ 1 ] && current[ 2 ] === rgb[ 2 ] ) return;
+		const value = this.getValue()
+		const scale = this._rgbScale
 
-		const value = this.getValue();
-		const scale = this._rgbScale;
-
-		switch ( this._format ) {
-
+		switch (this._format) {
 			case 'string':
-				this.object[ this.property ] = rgbToHex( rgb );
-				break;
+				this.object[this.property] = rgbToHex(rgb)
+				break
 
 			case 'int':
-				this.object[ this.property ] = rgbToInt( rgb );
-				break;
+				this.object[this.property] = rgbToInt(rgb)
+				break
 
 			case 'array':
-				value[ 0 ] = rgb[ 0 ] / 255 * scale;
-				value[ 1 ] = rgb[ 1 ] / 255 * scale;
-				value[ 2 ] = rgb[ 2 ] / 255 * scale;
-				break;
+				value[0] = rgb[0] / 255 * scale
+				value[1] = rgb[1] / 255 * scale
+				value[2] = rgb[2] / 255 * scale
+				break
 
 			case 'object':
-				value.r = rgb[ 0 ] / 255 * scale;
-				value.g = rgb[ 1 ] / 255 * scale;
-				value.b = rgb[ 2 ] / 255 * scale;
-				break;
+				value.r = rgb[0] / 255 * scale
+				value.g = rgb[1] / 255 * scale
+				value.b = rgb[2] / 255 * scale
+				break
 
+			default:
+				break
 		}
 
-		this._callOnChange();
-		this.updateDisplay();
-
+		this._callOnChange()
+		this.updateDisplay()
 	}
 
-	save() {
-
-		return rgbToHex( this._getRGB() );
-
+	save () {
+		return rgbToHex(this._getRGB())
 	}
 
-	_rects() {
-
-		const widget = this._widgetRect();
-		const inputW = Math.max( theme.colorInputMinWidth, widget.w * theme.colorInputWidth );
-		const swatchW = widget.w - inputW - theme.spacing;
+	_rects () {
+		const widget = this._widgetRect()
+		const inputW = Math.max(theme.colorInputMinWidth, widget.w * theme.colorInputWidth)
+		const swatchW = widget.w - inputW - theme.spacing
 
 		return {
 			swatch: { x: widget.x, y: widget.y, w: swatchW, h: widget.h },
-			input: { x: widget.x + swatchW + theme.spacing, y: widget.y, w: inputW, h: widget.h }
-		};
-
+			input: { x: widget.x + swatchW + theme.spacing, y: widget.y, w: inputW, h: widget.h },
+		}
 	}
 
-	_partAt( x, y ) {
+	_partAt (x, y) {
+		const rects = this._rects()
 
-		const rects = this._rects();
+		if (contains(rects.swatch, x, y)) { return 'swatch' }
+		if (contains(rects.input, x, y)) { return 'input' }
 
-		if ( contains( rects.swatch, x, y ) ) return 'swatch';
-		if ( contains( rects.input, x, y ) ) return 'input';
-
-		return 'name';
-
+		return 'name'
 	}
 
-	_draw( ctx, view ) {
+	_draw (ctx, view) {
+		this._drawName(ctx)
+		const rects = this._rects()
+		const swatch = rects.swatch
+		const rgb = this._getRGB()
+		const open = view.popup !== null && view.popup.owner === this
 
-		this._drawName( ctx );
-
-		const rects = this._rects();
-		const swatch = rects.swatch;
-		const rgb = this._getRGB();
-		const open = view.popup !== null && view.popup.owner === this;
-
-		fillRoundRect( ctx, swatch.x, swatch.y, swatch.w, swatch.h, `rgb( ${ rgb[ 0 ] }, ${ rgb[ 1 ] }, ${ rgb[ 2 ] } )` );
-
-		if ( open || view.isHover( this, 'swatch' ) ) {
-
-			ctx.strokeStyle = open ? theme.focusColor : theme.hoverColor;
-			ctx.lineWidth = 1;
-			roundRect( ctx, swatch.x + 0.5, swatch.y + 0.5, swatch.w - 1, swatch.h - 1 );
-			ctx.stroke();
-
+		fillRoundRect(ctx, swatch.x, swatch.y, swatch.w, swatch.h, `rgb( ${rgb[0]}, ${rgb[1]}, ${rgb[2]} )`)
+		if (open || view.isHover(this, 'swatch')) {
+			ctx.strokeStyle = open ? theme.focusColor : theme.hoverColor
+			ctx.lineWidth = 1
+			roundRect(ctx, swatch.x + 0.5, swatch.y + 0.5, swatch.w - 1, swatch.h - 1)
+			ctx.stroke()
 		}
 
-		view.drawInput( ctx, this, 'input', rects.input, rgbToHex( rgb ), theme.textColor, true );
-
+		view.drawInput(ctx, this, 'input', rects.input, rgbToHex(rgb), theme.textColor, true)
 	}
 
-	_pointerDown( view, part, x ) {
-
-		if ( part === 'swatch' ) {
-
-			view.togglePopup( this, () => new ColorPopup( this ) );
-
-		} else if ( part === 'input' ) {
-
-			view.beginEdit( this, 'input', rgbToHex( this._getRGB() ), {
-				onInput: ( text ) => {
-
-					const rgb = parseColorString( text );
-
-					if ( rgb !== null ) this._setRGB( rgb );
-
+	_pointerDown (view, part, x) {
+		if (part === 'swatch') {
+			view.togglePopup(this, () => new ColorPopup(this))
+		}
+		else if (part === 'input') {
+			view.beginEdit(this, 'input', rgbToHex(this._getRGB()), {
+				onInput: (text) => {
+					const rgb = parseColorString(text)
+					if (rgb !== null) { this._setRGB(rgb) }
 				},
-				onCommit: () => this._callOnFinishChange()
-			}, x );
-
+				onCommit: () => this._callOnFinishChange(),
+			}, x)
 		}
-
 	}
-
 }
 
-export { Controller, BooleanController, ColorController, FunctionController, NumberController, OptionController, StringController };
+export { Controller, BooleanController, ColorController, FunctionController, NumberController, OptionController, StringController }

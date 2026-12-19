@@ -1,84 +1,58 @@
-import { theme } from './theme.js';
+import { theme } from './theme.js'
 
-function font( bold = false, mono = false, italic = false ) {
+const font = (bold = false, mono = false, italic = false) => `${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${theme.fontSize}px ${mono ? theme.fontFamilyMono : theme.fontFamily}`
 
-	return `${ italic ? 'italic ' : '' }${ bold ? 'bold ' : '' }${ theme.fontSize }px ${ mono ? theme.fontFamilyMono : theme.fontFamily }`;
-
+const roundRect = (ctx, x, y, w, h, r = theme.widgetBorderRadius) => {
+	const radius = Math.min(r, w / 2, h / 2)
+	ctx.beginPath()
+	ctx.moveTo(x + radius, y)
+	ctx.lineTo(x + w - radius, y)
+	ctx.arcTo(x + w, y, x + w, y + radius, radius)
+	ctx.lineTo(x + w, y + h - radius)
+	ctx.arcTo(x + w, y + h, x + w - radius, y + h, radius)
+	ctx.lineTo(x + radius, y + h)
+	ctx.arcTo(x, y + h, x, y + h - radius, radius)
+	ctx.lineTo(x, y + radius)
+	ctx.arcTo(x, y, x + radius, y, radius)
+	ctx.closePath()
 }
 
-function roundRect( ctx, x, y, w, h, r = theme.widgetBorderRadius ) {
-
-	r = Math.min( r, w / 2, h / 2 );
-
-	ctx.beginPath();
-	ctx.moveTo( x + r, y );
-	ctx.lineTo( x + w - r, y );
-	ctx.arcTo( x + w, y, x + w, y + r, r );
-	ctx.lineTo( x + w, y + h - r );
-	ctx.arcTo( x + w, y + h, x + w - r, y + h, r );
-	ctx.lineTo( x + r, y + h );
-	ctx.arcTo( x, y + h, x, y + h - r, r );
-	ctx.lineTo( x, y + r );
-	ctx.arcTo( x, y, x + r, y, r );
-	ctx.closePath();
-
+const fillRoundRect = (ctx, x, y, w, h, color, r) => {
+	roundRect(ctx, x, y, w, h, r)
+	ctx.fillStyle = color
+	ctx.fill()
 }
 
-function fillRoundRect( ctx, x, y, w, h, color, r ) {
+const fitText = (ctx, text, maxWidth) => {
+	if (maxWidth <= 0) { return '' }
+	if (ctx.measureText(text).width <= maxWidth) { return text }
 
-	roundRect( ctx, x, y, w, h, r );
-	ctx.fillStyle = color;
-	ctx.fill();
+	let low = 0
+	let high = text.length
 
-}
+	while (low < high) {
+		const mid = (low + high + 1) >> 1
 
-function fitText( ctx, text, maxWidth ) {
-
-	if ( maxWidth <= 0 ) return '';
-	if ( ctx.measureText( text ).width <= maxWidth ) return text;
-
-	let low = 0;
-	let high = text.length;
-
-	while ( low < high ) {
-
-		const mid = ( low + high + 1 ) >> 1;
-
-		if ( ctx.measureText( text.slice( 0, mid ) + '…' ).width <= maxWidth ) {
-
-			low = mid;
-
-		} else {
-
-			high = mid - 1;
-
+		if (ctx.measureText(`${text.slice(0, mid)}…`).width <= maxWidth) {
+			low = mid
 		}
-
+		else {
+			high = mid - 1
+		}
 	}
 
-	return text.slice( 0, low ) + '…';
-
+	return `${text.slice(0, low)}…`
 }
 
-function drawText( ctx, text, x, y, color, align = 'left' ) {
-
-	ctx.fillStyle = color;
-	ctx.textAlign = align;
-	ctx.textBaseline = 'middle';
-	ctx.fillText( text, x, y );
-
+const drawText = (ctx, text, x, y, color, align = 'left') => {
+	ctx.fillStyle = color
+	ctx.textAlign = align
+	ctx.textBaseline = 'middle'
+	ctx.fillText(text, x, y)
 }
 
-function contains( rect, x, y ) {
+const contains = (rect, x, y) => x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h
 
-	return x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h;
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 
-}
-
-function clamp( value, min, max ) {
-
-	return Math.max( min, Math.min( max, value ) );
-
-}
-
-export { font, roundRect, fillRoundRect, fitText, drawText, contains, clamp };
+export { font, roundRect, fillRoundRect, fitText, drawText, contains, clamp }

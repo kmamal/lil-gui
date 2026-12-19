@@ -1,13 +1,10 @@
 # @kmamal/lil-gui
 
-The [lil-gui](https://lil-gui.georgealways.com/) API for Node.js, in SDL windows through [`@kmamal/sdl`](https://github.com/kmamal/node-sdl).
-It is a reimplementation, not a port: each root `new GUI()` opens its own window, drawn with [`@napi-rs/canvas`](https://github.com/Brooooooklyn/canvas) and presented with `window.render()`.
-Folders share their root's window.
-The window is sized to its content and scrolls when the content does not fit.
+Port of [lil-gui](https://github.com/georgealways/lil-gui) to Node.js.
+Used for the examples of [`@kmamal/three`](https://github.com/kmamal/three).
+Each gui is rendered in its own window.
 
-```sh
-npm install @kmamal/lil-gui
-```
+## Example
 
 ```js
 import GUI from '@kmamal/lil-gui'
@@ -22,7 +19,6 @@ gui.add(params, 'mode', [ 'fast', 'slow' ])
 ```
 
 The classes, methods, options and callbacks follow lil-gui 0.21, so its [API documentation](https://lil-gui.georgealways.com/#API) applies.
-Sliders, number fields (drag or type, arrow keys, shift/alt multipliers), text fields (selection, clipboard), checkboxes, buttons, dropdowns and a color picker all respond to SDL mouse and keyboard events.
 
 ## Differences from lil-gui
 
@@ -34,9 +30,6 @@ Sliders, number fields (drag or type, arrow keys, shift/alt multipliers), text f
 
 ## Windows
 
-* Under i3 the window is made floating through `i3-msg` when `I3SOCK` is set.
-* GUI windows keep the process alive, like any SDL window, and `GUI.destroyAll()` closes all of them.
-* Without a display `new GUI()` logs a warning and the controls still work, they are just not shown.
-* `GUI.backend` can be replaced to supply another window or canvas implementation, as the tests do.
+* The window is created as a utility window, so tiling window managers make it floating.
 
 [`@kmamal/three`](https://github.com/kmamal/three.js) re-exports this package as `@kmamal/three/addons/libs/lil-gui.module.js`, so the three.js examples use it unchanged.

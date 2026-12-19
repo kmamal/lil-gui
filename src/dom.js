@@ -1,26 +1,18 @@
-function createElementStub( onVisibility ) {
+const createElementStub = (onVisibility) => {
+	const style = new Proxy({ visibility: '', display: '' }, {
 
-	const style = new Proxy( { visibility: '', display: '' }, {
-
-		set( target, property, value ) {
-
-			if ( Object.hasOwn( target, property ) === false ) {
-
-				throw new Error( `lil-gui: style.${ String( property ) } is not supported` );
-
+		set (target, property, value) {
+			if (Object.hasOwn(target, property) === false) {
+				throw new Error(`lil-gui: style.${String(property)} is not supported`)
 			}
 
-			target[ property ] = value;
-			onVisibility( target.visibility !== 'hidden' && target.display !== 'none' );
+			target[property] = value
+			onVisibility(target.visibility !== 'hidden' && target.display !== 'none')
+			return true
+		},
 
-			return true;
-
-		}
-
-	} );
-
-	return { style };
-
+	})
+	return { style }
 }
 
-export { createElementStub };
+export { createElementStub }

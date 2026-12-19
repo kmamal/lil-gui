@@ -34,7 +34,7 @@ const theme = {
 	pickerHeight: 120,
 	pickerHueWidth: 14,
 	minWindowHeight: 25,
-	maxWindowHeightRatio: 0.9
-};
+	maxWindowHeightRatio: 0.9,
+}
 
-export { theme };
+export { theme }
