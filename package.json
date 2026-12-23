@@ -27,6 +27,6 @@
     "@napi-rs/canvas": "1.0.10"
   },
   "peerDependencies": {
-    "@kmamal/sdl": ">=1.0.0-14"
+    "@kmamal/sdl": ">=1.0.0-15"
   }
 }
